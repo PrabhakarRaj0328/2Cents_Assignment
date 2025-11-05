@@ -1,40 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/pages/api-reference/create-next-app).
+# Real-Time Stock Order Book Visualizer
 
-## Getting Started
+This is a high-performance, real-time stock order book visualizer built with Next.js and TypeScript, connecting to the live Binance WebSocket API.
 
-First, run the development server:
+This project was built to fulfill an assignment requiring the management of complex, high-frequency state while maintaining a responsive, non-blocking UI.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+**[]**
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+![Screenshot of the application](public/demo-screenshot.png) 
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+---
 
-[API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
+## 🚀 How to Run
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) instead of React pages.
+1.  **Clone the repository:**
+    ```bash
+    git clone [your-repo-url]
+    cd binance-orderbook
+    ```
 
-This project uses [`next/font`](https://nextjs.org/docs/pages/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2.  **Install dependencies:**
+    (This project uses `npm`)
+    ```bash
+    npm install
+    ```
 
-## Learn More
+3.  **Run the development server:**
+    ```bash
+    npm run dev
+    ```
 
-To learn more about Next.js, take a look at the following resources:
+4.  **Open the application:**
+    Open [http://localhost:3000](http://localhost:3000) in your browser to see the live data stream.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn-pages-router) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 🛠️ Stack
 
-## Deploy on Vercel
+* **Framework:** Next.js (using Pages Router)
+* **Language:** TypeScript
+* **State Management:** React Hooks (`useReducer`, `useMemo`, `useState`)
+* **Styling:** Tailwind CSS
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/pages/building-your-application/deploying) for more details.
+## 📖 Technical Choices & Design
+
+This project's primary challenge is performance. The UI must remain fluid while processing a constant stream of high-frequency data from two WebSocket feeds. Here is an explanation of the design choices made to meet this challenge.
+
+### 1. Part 1: Data Feed (`useBinanceSocket` hook)
+
+* **Combined Streams:** I am using a single WebSocket connection to subscribe to both the `aggTrade` (Recent Trades) and `depth` (Order Book Deltas) streams. This is far more efficient than opening two separate connections.
+* **Robustness:** The hook is built to be resilient. If the connection is lost (which it will be), the `onclose` handler automatically attempts to reconnect after a 5-second delay, ensuring the application can run unattended.
+
+### 2. Part 2: The Order Book Component (Performance)
+
+This is the most critical part of the application. A naive approach (like storing bids in a `useState` array) would cause catastrophic performance issues, as sorting a large array on every update would block the main thread.
+
+My solution is a high-performance, three-part system:
+
+1.  **State (`useReducer` + `Map`):**
+    * The state of the bids and asks is managed by a `useReducer` hook for predictable, immutable updates.
+    * The state itself is *not* an array. It is a `Map` (`Map<string, string>`). This is the key design choice. Using a `Map` provides **O(1) (constant time)** complexity for all operations:
+        * **Adding** a new price level.
+        * **Updating** an existing price level's amount.
+        * **Deleting** a price level (when its amount is '0').
+    * This ensures that processing incoming data deltas is *always* fast, regardless of whether the order book has 10 levels or 10,000.
+
+2.  **Derivation (`useMemo`):**
+    * The high-frequency *writes* (updating the `Map`) are separated from the low-frequency *reads* (rendering the list).
+    * The `Map` state is converted into a sorted array for rendering *only* when the data changes, using a `useMemo` hook.
+    * This "memoized" array is what the component renders, ensuring the expensive sorting and cumulative total calculations *only* run when necessary, not on every single render.
+
+3.  **Rendering (`React.memo`):**
+    * The individual `OrderBookRowComponent` is wrapped in `React.memo`.
+    * This prevents React from re-rendering a row (e.g., the bid at $60,100) if only a *different* row (the bid at $60,101) receives an update. This significantly reduces the number of DOM updates and further boosts UI performance.
+
+### 3. Part 3: The Recent Trades Component
+
+* **Direction:** The trade "direction" (market buy vs. market sell) is correctly inferred from the `m` (is buyer market maker?) boolean flag in the `aggTrade` payload.
+* **Highlighting:** This `isMarketBuy` boolean is then used to apply the correct (red/green) text color and the `animate-flash-*` class to the new trade, fulfilling the UI requirement.
