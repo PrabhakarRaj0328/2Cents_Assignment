@@ -78,4 +78,4 @@ My solution is a high-performance, three-part system:
 ### 3. Part 3: The Recent Trades Component
 
 * **Direction:** The trade "direction" (market buy vs. market sell) is correctly inferred from the `m` (is buyer market maker?) boolean flag in the `aggTrade` payload.
-* **Highlighting:** This `isMarketBuy` boolean is then used to apply the correct (red/green) text color and the `animate-flash-*` class to the new trade, fulfilling the UI requirement.
+* **Highlighting:** This `isMarketBuy` boolean is then used to apply the correct (red/green) text color and the `animate-flash-*` class to the new trade, fulfilling the UI requirement."# 2Cents_Assignment" 
