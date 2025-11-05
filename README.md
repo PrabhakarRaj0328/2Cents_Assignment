@@ -4,9 +4,7 @@ This is a high-performance, real-time stock order book visualizer built with Nex
 
 This project was built to fulfill an assignment requiring the management of complex, high-frequency state while maintaining a responsive, non-blocking UI.
 
-**[]**
-
-![Screenshot of the application](public/demo-screenshot.png) 
+**https://2-cents-assignment-lr2d.vercel.app/**
 
 ---
 
